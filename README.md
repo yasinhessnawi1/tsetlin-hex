@@ -1,337 +1,102 @@
-# Graph Tsetlin Machine for Hex Board Game Winner Prediction
+<div align="center">
 
-A modular, high-performance implementation of Graph Tsetlin Machines applied to the Hex board game for winner prediction using deep logical learning and reasoning.
+<p>
+<picture>
+  <source media="(prefers-color-scheme:dark)" srcset="assets/readme/wordmark-dark.svg">
+  <img src="assets/readme/wordmark-light.svg" width="400" alt="tsetlin-hex">
+</picture>
+</p>
 
-## Project Overview
+**Predicting who wins a game of Hex with a Graph Tsetlin Machine,<br>a model that learns logical rules in place of neural network weights.**
 
-This project uses Graph Tsetlin Machines (GTM) to predict the winner of Hex board games at different stages:
-- **End of game** (final state)
-- **2 moves before the end**
-- **5 moves before the end**
+[Hex](#the-game) · [Results](#results) · [What the results do not show](#what-the-results-do-not-show) · [Run it](#run-it) · [Report](Tsetlin.pdf)
 
-The goal is to achieve 100% prediction accuracy on smaller boards (10x10) before scaling to larger board sizes (11x11 standard).
+<p>
+<picture>
+  <source media="(max-width:640px) and (prefers-color-scheme:dark)" srcset="assets/readme/board-phone-dark.svg">
+  <source media="(max-width:640px) and (prefers-color-scheme:light)" srcset="assets/readme/board-phone-light.svg">
+  <source media="(prefers-color-scheme:dark)" srcset="assets/readme/board-dark.svg">
+  <img src="assets/readme/board-light.svg" width="100%" alt="A finished 11 by 11 game of Hex. Blue has joined the left edge to the right edge, and the winning path is drawn in full colour.">
+</picture>
+</p>
 
-### What is Hex?
+</div>
 
-Hex is a two-player connection game where:
-- **Player 0 (Red)**: Connects top to bottom
-- **Player 1 (Blue)**: Connects left to right
-- The game never ends in a draw
-- "Best defense equals best attack" principle
+## The game
 
-### What is Graph Tsetlin Machine?
+Two players take turns to place a stone on a board of hexagons. Red wins by joining the top edge to the bottom edge, and Blue by joining left to right. One of them always wins, because a full board has room for exactly one such path.
 
-GTM is an interpretable AI method that learns logical rules through:
-- **Clause-based learning**: Explicit logical patterns
-- **Message passing**: Deep reasoning across graph structures
-- **Explainability**: Understandable rules (unlike neural networks)
-- **Hardware efficiency**: CUDA-accelerated, low energy consumption
+Telling who has won means following a path across the whole board. That makes it a good test for a model that builds its answer from small local rules.
 
-## Project Structure
+A [Graph Tsetlin Machine](https://github.com/cair/GraphTsetlinMachine) does this on a graph. Here each cell is a node that knows its stone, its row and its column, and is linked to its six neighbours. The machine learns clauses, which are plain AND rules over those facts, and passes messages between neighbours for a few steps. The clauses then vote.
 
-```
-tsetlin/
-├── src/
-│   ├── data_generation/
-│   │   ├── hex_game.py          # Core Hex game engine
-│   │   ├── game_generator.py    # Parallel game generation (CUDA support)
-│   │   └── dataset_builder.py   # Convert to GTM Graphs format
-│   ├── models/
-│   │   ├── hex_graph_tm.py      # GTM wrapper with CUDA config
-│   │   └── predictor.py         # Training and evaluation
-│   └── utils/
-│       ├── config.py            # Configuration management
-│       └── visualization.py     # Plotting utilities
-├── scripts/
-│   ├── 1_generate_games.py      # Generate training/test datasets
-│   ├── 1b_build_gtm_datasets.py # Convert to GTM format
-│   ├── 2_train_model.py         # Train GTM models
-│   └── 3_evaluate.py            # Evaluate models
-├── data/                        # Generated datasets
-├── models/                      # Trained models
-├── requirements.txt             # Dependencies
-└── PROJECT_README.md            # This file
-```
+Yasin Hessnawi and Anwar Debes built this in autumn 2025 at the University of Agder, supervised by Ole-Christoffer Granmo and Mayur Kishor Shende.
 
-## Installation
+## Results
 
-### 1. Install Python Dependencies
+<p>
+<picture>
+  <source media="(max-width:640px) and (prefers-color-scheme:dark)" srcset="assets/readme/steps-phone-dark.svg">
+  <source media="(max-width:640px) and (prefers-color-scheme:light)" srcset="assets/readme/steps-phone-light.svg">
+  <source media="(prefers-color-scheme:dark)" srcset="assets/readme/steps-dark.svg">
+  <img src="assets/readme/steps-light.svg" width="100%" alt="Test accuracy by phase. First settings 54.5 per cent, vote threshold tuned 90.2, all three changes 100.">
+</picture>
+</p>
+
+- **Finished games:** 100 per cent test accuracy on seven board sizes from 5 by 5 to 20 by 20.
+- **Games from Kaggle:** 499,995 of 500,000 held-out 7 by 7 games correct, for a model trained on a mix of Kaggle and generated games.
+- **Three settings together** made the last step: no limit on the length of a clause, extra reward for correct positive votes, and rules that become more general with each step of message passing. One or two of them alone gave 88 to 96 per cent.
+- **Number of clauses:** n(n − 1)² + 10n was enough for an n by n board up to 13 by 13, which is 322 clauses for 7 by 7. The two largest boards used more than the formula gives.
+
+The [report](Tsetlin.pdf) has the experiments behind each number, and [`evaluation_plots`](evaluation_plots) has the training curves and confusion matrices.
+
+## What the results do not show
+
+The report also gives 100 per cent for boards two and five moves before the end. Those figures need a warning.
+
+<p>
+<picture>
+  <source media="(max-width:640px) and (prefers-color-scheme:dark)" srcset="assets/readme/parity-phone-dark.svg">
+  <source media="(max-width:640px) and (prefers-color-scheme:light)" srcset="assets/readme/parity-phone-light.svg">
+  <source media="(prefers-color-scheme:dark)" srcset="assets/readme/parity-dark.svg">
+  <img src="assets/readme/parity-light.svg" width="100%" alt="If Red wins, Red has one stone more at the end and two moves before it, and the two are level five moves before it. The count alone gives the winner.">
+</picture>
+</p>
+
+The [game generator](hex_binaries/hex_datagen_stages.c) stops at the winning move, and the earlier boards are taken a fixed number of moves back. A rule that only compares the number of red and blue stones is therefore right every time. A check on 20,000 generated games for each of four board sizes, at all three stages, found no exception.
+
+So a perfect score on these boards does not prove that the model reads the position. It could have used the count. The generator can also save boards after a fixed number of moves from the start. Every such board has the same number of stones, so the count says nothing, and that is the test to run next.
+
+## Run it
+
+You need Python, `gcc` and, for training at a useful speed, an NVIDIA GPU. The CuPy line in `requirements.txt` has to match your CUDA version.
 
 ```bash
 pip install -r requirements.txt
 ```
 
-### 2. Install CUDA Support (Optional but Recommended)
-
-For GPU acceleration, install CuPy for your CUDA version:
+Train on finished 7 by 7 games with the report's settings. Missing games and graphs are generated first.
 
 ```bash
-# For CUDA 12.x
-pip install cupy-cuda12x
-
-# For CUDA 11.x
-pip install cupy-cuda11x
+python scripts/2_train_model.py --board-size 7 --stage end \
+    --clauses 322 --T 322 --depth 3 --s-tuple 1.6,1.2,1.0
+python scripts/3_evaluate.py --board-size 7 --stage end
 ```
 
-Check your CUDA version:
-```bash
-nvidia-smi
-```
-
-## Usage
-
-### Step 1: Generate Game Data 🎮
-
-Generate random Hex games for training and testing:
+Generate boards after a fixed number of moves, here 20, without the shortcut:
 
 ```bash
-# Basic usage (10x10 board, 50K training, 10K test)
-python scripts/1_generate_games.py
-
-# With CUDA acceleration (recommended for 6GB GPU)
-python scripts/1_generate_games.py --use-cuda
-
-# Custom settings
-python scripts/1_generate_games.py --board-size 10 --num-train 50000 --num-test 10000 --use-cuda
+python scripts/1_generate_games.py --board-size 7 --save-states 20
 ```
 
-**Output**: Generates `data/train_games_10x10.npz` and `data/test_games_10x10.npz`
-
-**⚡ IMPORTANT**: This step can run in the background on your GPU! Start it immediately and continue with other tasks.
-
-### Step 2: Build GTM Datasets 📊
-
-Convert game data to Graph Tsetlin Machine format:
-
-```bash
-python scripts/1b_build_gtm_datasets.py --board-size 10
-```
-
-This creates GTM `Graphs` objects with:
-- **Nodes**: Each board position (100 nodes for 10x10)
-- **Edges**: Hexagonal adjacency (6 neighbors per position)
-- **Properties**: Position states (Empty/Player0/Player1)
-- **Stages**: end, -2 moves, -5 moves
-
-**Output**: Multiple `.pkl` files in `data/` directory
-
-### Step 3: Train Models 🧠
-
-Train GTM models for each game stage:
-
-```bash
-# Train all stages (end, -2, -5)
-python scripts/2_train_model.py --board-size 10
-
-# Train specific stage
-python scripts/2_train_model.py --stage end --epochs 100
-
-# Custom hyperparameters
-python scripts/2_train_model.py --clauses 2000 --depth 3 --epochs 100
-```
-
-**Training uses CUDA by default** (configured for 6GB GPU)
-
-**Output**: Trained models in `models/` directory
-
-### Step 4: Evaluate Models 📈
-
-Evaluate trained models on test data:
-
-```bash
-# Evaluate all stages
-python scripts/3_evaluate.py --board-size 10
-
-# Evaluate specific stage
-python scripts/3_evaluate.py --stage end
-```
-
-**Output**: Detailed accuracy metrics, confusion matrices, and performance analysis
-
-## Configuration
-
-Edit `src/utils/config.py` to customize:
-
-### Data Generation
-- `board_size`: Board dimensions (default: 10)
-- `num_train_games`: Training dataset size (default: 50,000)
-- `num_test_games`: Test dataset size (default: 10,000)
-- `use_cuda`: Enable CUDA acceleration (default: True)
-
-### GTM Model Parameters
-- `number_of_clauses`: Pattern detectors (default: 2000)
-- `T`: Threshold for clause activation (default: 15000)
-- `s`: Specificity parameter (default: 10.0)
-- `depth`: Message passing layers (default: 3)
-- `message_size`: Message vector size (default: 256)
-
-### CUDA Configuration (6GB GPU)
-- `grid`: (16*13, 1, 1) - Optimized for A100-style GPUs
-- `block`: (128, 1, 1)
-
-## Performance Considerations
-
-### Memory Optimization
-- Board states stored as int8 (minimal memory)
-- Compressed NPZ format for datasets
-- Batch processing for large datasets
-
-### GPU Acceleration
-- Game generation: Can use CuPy for parallel simulation
-- GTM training: Built-in CUDA kernels
-- Configured for 6GB VRAM (adjust grid/block if needed)
-
-### Speed
-- 10x10 boards: ~1000 games/second (CPU)
-- Training: ~10-20 seconds/epoch (GPU)
-
-## Graph Representation
-
-### Hex Board → Graph
-
-For a 10x10 board:
-- **100 nodes** (one per position)
-- **~600 edges** (hexagonal connectivity)
-- **3 symbols**: Empty, Player0, Player1
-- **Message passing depth 3**: Local → 2 hops → Full board reasoning
-
-### Example Node
-
-Node `R5C5` (row 5, col 5):
-- **Properties**: Current piece state (symbol)
-- **Edges**: 6 neighbors (hexagonal grid)
-- **Messages**: Received from neighbors during reasoning
-
-## Expected Results
-
-### 10x10 Board
-
-| Stage      | Expected Accuracy |
-|------------|-------------------|
-| End        | 99-100%          |
-| 2 Before   | 85-95%           |
-| 5 Before   | 70-85%           |
-
-### Achieving 100%
-
-If not reaching 100% on end-game:
-1. **Increase clauses**: `--clauses 4000`
-2. **Increase depth**: `--depth 4`
-3. **More training data**: `--num-train 100000`
-4. **Tune T and s**: Experiment with threshold values
-
-Once 100% is achieved on 10x10, scale to 11x11 standard board.
-
-## Modularity
-
-The codebase is designed for maximum modularity:
-
-### Easy to Replace Components
-
-- **Game engine**: Swap `hex_game.py` for other board games
-- **Graph encoder**: Modify `dataset_builder.py` for different representations
-- **Model**: Use different GTM configurations or architectures
-
-### Easy to Extend
-
-- Add new evaluation metrics in `predictor.py`
-- Create custom visualizations in `visualization.py`
-- Implement different training strategies
-
-## Interpretability
-
-Unlike neural networks, GTM provides interpretable results:
-
-### Examine Learned Clauses
-
-Clauses represent logical patterns like:
-- "If position (5,5) is Player0 AND neighbors have Player0 THEN predict Player0 wins"
-
-### Message Passing Visualization
-
-Track how information flows through the graph during reasoning.
-
-## Troubleshooting
-
-### GPU Not Being Used (MIG Mode)
-
-If you're on a server with NVIDIA A100 and MIG (Multi-Instance GPU) mode enabled, you may see the GPU not being utilized. 
-
-**Quick Fix:**
-```bash
-export CUDA_VISIBLE_DEVICES=0
-./run_strong_training.sh
-```
-
-**For detailed troubleshooting**, see [CUDA_MIG_TROUBLESHOOTING.md](CUDA_MIG_TROUBLESHOOTING.md) which covers:
-- MIG mode detection
-- PyCUDA configuration issues
-- Step-by-step diagnostic tests
-- Alternative solutions
-
-### CUDA Out of Memory
-
-Reduce batch size or grid dimensions:
-```python
-# In config.py
-grid = (16*10, 1, 1)  # Reduce from 16*13
-```
-
-### Low Accuracy
-
-1. Check data quality: Are games properly generated?
-2. Increase model capacity: More clauses, deeper message passing
-3. Verify graph construction: Are edges correct?
-4. Train longer: More epochs
-
-### Slow Training
-
-1. **Ensure GPU is being used**: Run `nvidia-smi` during training - you should see your Python process listed
-2. **MIG Mode Issue**: See GPU Not Being Used section above
-3. Use CuPy for data generation: `--use-cuda`
-4. Reduce dataset size for testing: `--num-train 10000`
-
-## Next Steps
-
-1. ✅ Generate data for 10x10 board
-2. ✅ Train models for all stages
-3. ✅ Achieve 100% on end-game
-4. ⬜ Scale to 11x11 board
-5. ⬜ Optimize hyperparameters
-6. ⬜ Analyze learned clauses
-7. ⬜ Publish results
-
-## References
-
-- [Graph Tsetlin Machine GitHub](https://github.com/cair/GraphTsetlinMachine)
-- [Hex Game Rules](https://www.krammer.nl/hex)
-- [Tsetlin Machine Book](https://tsetlinmachine.org)
-
-## License
-
-This project is part of research on Graph Tsetlin Machines for board game reasoning.
-
----
-
-## Quick Start Commands
-
-```bash
-# 1. Install dependencies
-pip install -r requirements.txt
-
-# 2. Generate data (START THIS IMMEDIATELY - runs in background on GPU!)
-python scripts/1_generate_games.py --use-cuda
-
-# 3. Build GTM datasets (after step 2 completes)
-python scripts/1b_build_gtm_datasets.py
-
-# 4. Train models
-python scripts/2_train_model.py
-
-# 5. Evaluate
-python scripts/3_evaluate.py
-```
-
----
-
-**Built with modularity, performance, and interpretability in mind.**
+[`validate_kaggle_7x7.sh`](validate_kaggle_7x7.sh) downloads the Kaggle games, converts them and evaluates a trained model. It needs a Kaggle account.
+
+## Where things are
+
+| Path | Content |
+| --- | --- |
+| `hex_binaries` | The game engine and generators in C, based on code by Ole-Christoffer Granmo |
+| `src/data_generation` | Turns boards into graphs |
+| `src/models` | The model, training and an ensemble variant |
+| `scripts` | The steps from games to evaluation, and the parameter search |
+| `tests` | Checks of the data, the graphs and the encoding |
